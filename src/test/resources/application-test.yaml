@@ -1,0 +1,13 @@
+# 测试专用配置：使用独立的测试库，避免影响本地开发库 student_manager。
+# 测试库会在首次连接时自动创建，测试结束后由 Hibernate 删除表结构。
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/student_manager_test?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: ${DB_PASSWORD:root}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    open-in-view: false
