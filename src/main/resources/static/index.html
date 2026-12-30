@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>学生信息管理查询系统</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --line: #e3e6ec;
+    --text: #1f2430;
+    --muted: #6b7280;
+    --primary: #2f6fed;
+    --primary-soft: #eaf1ff;
+    --ok: #1b9c6c;
+    --warn: #b45309;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    padding: 18px 24px 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  nav { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; }
+  nav button {
+    border: none; background: transparent; padding: 10px 16px; font-size: 14px;
+    color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    font-family: inherit; white-space: nowrap;
+  }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  main { padding: 20px 24px 60px; max-width: 1280px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px; overflow-x: auto;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  input, select {
+    font-family: inherit; font-size: 14px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; min-width: 140px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  .btn {
+    font-family: inherit; font-size: 14px; padding: 8px 16px; border-radius: 6px;
+    border: 1px solid var(--line); background: #fff; cursor: pointer; color: var(--text);
+  }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    text-align: left; padding: 10px 12px; background: #fafbfc;
+    border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 500; white-space: nowrap;
+  }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f2f5; white-space: nowrap; }
+  tbody tr:hover { background: #fbfcff; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  @media (max-width: 1000px) {
+    main { padding: 16px 12px 48px; }
+    thead th, tbody td { padding: 8px 8px; font-size: 12px; }
+    input, select { min-width: 120px; }
+  }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--muted); font-size: 13px; }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px;
+    background: var(--primary-soft); color: var(--primary);
+  }
+  .tag.ok { background: #e7f7f0; color: var(--ok); }
+  .tag.warn { background: #fff3e2; color: var(--warn); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stat { background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 20px; font-weight: 600; margin-top: 4px; }
+  .inline-form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .toast {
+    position: fixed; right: 24px; bottom: 24px; max-width: 420px;
+    background: #1f2430; color: #fff; padding: 12px 16px; border-radius: 8px;
+    font-size: 13px; opacity: 0; transform: translateY(10px);
+    transition: all .25s ease; pointer-events: none; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-row">
+    <h1>学生信息管理查询系统</h1>
+    <span class="sub">Spring Boot 3.3.5 + JPA + MySQL ｜ 数据接口：<code>/api</code></span>
+  </div>
+  <nav>
+    <button class="active" data-tab="students">学生管理</button>
+    <button data-tab="classes">班级管理</button>
+    <button data-tab="courses">课程管理</button>
+    <button data-tab="teachers">教师管理</button>
+    <button data-tab="scores">选课与成绩</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 学生管理 -->
+  <section class="panel active" id="panel-students">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>关键字</label><input id="st-keyword" placeholder="学号 / 姓名 / 手机 / 邮箱"></div>
+        <div class="field"><label>性别</label>
+          <select id="st-gender"><option value="">全部</option><option>男</option><option>女</option></select>
+        </div>
+        <div class="field"><label>专业</label><input id="st-major" placeholder="如 计算机类"></div>
+        <div class="field"><label>年级</label><input id="st-grade" placeholder="如 2025"></div>
+        <div class="field"><label>班级 ID</label><input id="st-class" type="number" min="1" placeholder="班级主键"></div>
+        <div class="field"><label>学籍状态</label><input id="st-status" placeholder="如 在读"></div>
+        <button class="btn primary" id="st-search">查询</button>
+        <button class="btn" id="st-reset">重置</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>学号</th><th>姓名</th><th>性别</th><th>专业</th><th>年级</th><th>班级</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="st-body"></tbody>
+      </table>
+      <div class="empty" id="st-empty" style="display:none">暂无学生数据，请先在数据库补演示数据</div>
+      <div class="pager">
+        <button class="btn" id="st-prev">上一页</button>
+        <span id="st-page-info">第 1 页</span>
+        <button class="btn" id="st-next">下一页</button>
+        <span id="st-total"></span>
+      </div>
+    </div>
+    <div class="card" id="st-detail-card" style="display:none">
+      <strong>学业汇总</strong> <span class="sub" id="st-detail-name"></span>
+      <div class="stats" id="st-detail-stats"></div>
+    </div>
+  </section>
+
+  <!-- 班级管理 -->
+  <section class="panel" id="panel-classes">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>关键字</label><input id="cl-keyword" placeholder="班级名称 / 专业 / 描述"></div>
+        <div class="field"><label>专业</label><input id="cl-major" placeholder="如 计算机类"></div>
+        <div class="field"><label>年级</label><input id="cl-grade" placeholder="如 2025"></div>
+        <button class="btn primary" id="cl-search">查询</button>
+        <button class="btn" id="cl-reset">重置</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>班级 ID</th><th>班级名称</th><th>专业</th><th>年级</th><th>班主任</th><th>说明</th></tr></thead>
+        <tbody id="cl-body"></tbody>
+      </table>
+      <div class="empty" id="cl-empty" style="display:none">暂无班级数据</div>
+      <div class="pager">
+        <button class="btn" id="cl-prev">上一页</button>
+        <span id="cl-page-info">第 1 页</span>
+        <button class="btn" id="cl-next">下一页</button>
+        <span id="cl-total"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 课程管理 -->
+  <section class="panel" id="panel-courses">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>关键字</label><input id="co-keyword" placeholder="课程编号 / 课程名称"></div>
+        <div class="field"><label>课程类型</label>
+          <select id="co-type"><option value="">全部</option><option>必修</option><option>选修</option></select>
+        </div>
+        <div class="field"><label>学期</label><input id="co-semester" placeholder="如 2025-2026-1"></div>
+        <button class="btn primary" id="co-search">查询</button>
+        <button class="btn" id="co-reset">重置</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>课程编号</th><th>课程名称</th><th>学分</th><th>学时</th><th>类型</th><th>学期</th><th>授课教师</th><th>操作</th></tr></thead>
+        <tbody id="co-body"></tbody>
+      </table>
+      <div class="empty" id="co-empty" style="display:none">暂无课程数据</div>
+      <div class="pager">
+        <button class="btn" id="co-prev">上一页</button>
+        <span id="co-page-info">第 1 页</span>
+        <button class="btn" id="co-next">下一页</button>
+        <span id="co-total"></span>
+      </div>
+    </div>
+    <div class="card" id="co-stats-card" style="display:none">
+      <strong>课程成绩统计</strong> <span class="sub" id="co-stats-name"></span>
+      <div class="stats" id="co-stats"></div>
+    </div>
+  </section>
+
+  <!-- 教师管理 -->
+  <section class="panel" id="panel-teachers">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>关键字</label><input id="te-keyword" placeholder="工号 / 姓名 / 职称 / 学院"></div>
+        <div class="field"><label>职称</label><input id="te-title" placeholder="如 副教授"></div>
+        <div class="field"><label>学院</label><input id="te-college" placeholder="如 计算机学院"></div>
+        <button class="btn primary" id="te-search">查询</button>
+        <button class="btn" id="te-reset">重置</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>工号</th><th>姓名</th><th>职称</th><th>学院</th><th>电话</th><th>邮箱</th></tr></thead>
+        <tbody id="te-body"></tbody>
+      </table>
+      <div class="empty" id="te-empty" style="display:none">暂无教师数据</div>
+      <div class="pager">
+        <button class="btn" id="te-prev">上一页</button>
+        <span id="te-page-info">第 1 页</span>
+        <button class="btn" id="te-next">下一页</button>
+        <span id="te-total"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 选课与成绩 -->
+  <section class="panel" id="panel-scores">
+    <div class="card">
+      <div class="filters">
+        <div class="field"><label>学生关键字</label><input id="sc-student" placeholder="学号 / 姓名"></div>
+        <div class="field"><label>课程关键字</label><input id="sc-course" placeholder="课程编号 / 课程名称"></div>
+        <div class="field"><label>学期</label><input id="sc-semester" placeholder="如 2025-2026-1"></div>
+        <button class="btn primary" id="sc-search">查询</button>
+        <button class="btn" id="sc-reset">重置</button>
+      </div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>学号</th><th>姓名</th><th>课程编号</th><th>课程名称</th><th>授课教师</th><th>学期</th><th>成绩</th><th>状态</th></tr></thead>
+        <tbody id="sc-body"></tbody>
+      </table>
+      <div class="empty" id="sc-empty" style="display:none">暂无选课与成绩数据</div>
+    </div>
+    <div class="card">
+      <strong>按课程 / 学生查看统计</strong>
+      <div class="inline-form" style="margin-top:12px">
+        <div class="field"><label>课程 ID</label><input id="stat-course" type="number" min="1" placeholder="课程主键"></div>
+        <div class="field"><label>学期（可选）</label><input id="stat-semester" placeholder="留空统计全部学期"></div>
+        <button class="btn primary" id="stat-course-btn">课程成绩统计</button>
+        <div class="field"><label>学生 ID</label><input id="stat-student" type="number" min="1" placeholder="学生主键"></div>
+        <button class="btn primary" id="stat-student-btn">学生学业汇总</button>
+      </div>
+      <div class="stats" id="stat-result"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// 统一的接口请求封装：后端所有接口都返回 { code, message, data }
+async function api(path, options) {
+  const resp = await fetch(path, options);
+  let body;
+  try { body = await resp.json(); } catch (e) { body = null; }
+  if (!resp.ok || !body || body.code !== 200) {
+    const msg = (body && body.message) ? body.message : ('请求失败（HTTP ' + resp.status + '）');
+    throw new Error(msg);
+  }
+  return body.data;
+}
+
+let toastTimer = null;
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// SQL 里没有值时显示占位符，避免页面出现 undefined / null
+function show(v) { return (v === null || v === undefined || v === '') ? '—' : v; }
+
+function scoreTag(score, status) {
+  if (score === null || score === undefined) return '<span class="tag warn">未出分</span>';
+  return score >= 60 ? '<span class="tag ok">' + score + '</span>' : '<span class="tag warn">' + score + '</span>';
+}
+
+// ============ 标签页切换 ============
+const loaded = {};
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + btn.dataset.tab));
+    const key = btn.dataset.tab;
+    if (!loaded[key]) { loaded[key] = true; loaders[key](); }
+  };
+});
+
+// ============ 通用分页状态 ============
+const state = {
+  students: { page: 0, size: 10, totalPages: 0 },
+  classes:  { page: 0, size: 10, totalPages: 0 },
+  courses:  { page: 0, size: 10, totalPages: 0 },
+  teachers: { page: 0, size: 10, totalPages: 0 }
+};
+
+function pagerRender(key, prefix, data) {
+  state[key].page = data.page;
+  state[key].totalPages = data.totalPages;
+  document.getElementById(prefix + '-page-info').textContent =
+    '第 ' + (data.totalPages === 0 ? 0 : data.page + 1) + ' / ' + data.totalPages + ' 页';
+  document.getElementById(prefix + '-total').textContent = '共 ' + data.totalElements + ' 条';
+  document.getElementById(prefix + '-prev').disabled = data.page <= 0;
+  document.getElementById(prefix + '-next').disabled = !data.hasNext;
+}
+
+// ============ 学生列表 ============
+function studentQuery() {
+  const p = new URLSearchParams();
+  p.set('page', state.students.page);
+  p.set('size', state.students.size);
+  const map = { keyword: 'st-keyword', gender: 'st-gender', major: 'st-major', grade: 'st-grade', classId: 'st-class', status: 'st-status' };
+  for (const [param, id] of Object.entries(map)) {
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(param, v);
+  }
+  return p.toString();
+}
+
+async function loadStudents() {
+  try {
+    const data = await api('/api/students?' + studentQuery());
+    const body = document.getElementById('st-body');
+    body.innerHTML = data.content.map(s => `
+      <tr>
+        <td>${show(s.studentNo)}</td><td>${show(s.name)}</td><td>${show(s.gender)}</td>
+        <td>${show(s.major)}</td><td>${show(s.grade)}</td><td>${show(s.className)}</td>
+        <td><span class="tag">${show(s.status)}</span></td>
+        <td><button class="btn" data-summary="${s.id}">学业汇总</button></td>
+      </tr>`).join('');
+    body.querySelectorAll('button[data-summary]').forEach(b => b.onclick = () => showStudentSummary(b.dataset.summary, b));
+    document.getElementById('st-empty').style.display = data.content.length ? 'none' : 'block';
+    pagerRender('students', 'st', data);
+  } catch (e) { toast('学生列表加载失败：' + e.message); }
+}
+
+async function showStudentSummary(id, btn) {
+  try {
+    const s = await api('/api/students/' + id + '/summary');
+    document.getElementById('st-detail-card').style.display = 'block';
+    document.getElementById('st-detail-name').textContent = '学号 ' + show(s.studentNo) + '（' + show(s.studentName) + '）';
+    document.getElementById('st-detail-stats').innerHTML = `
+      <div class="stat"><div class="k">选课门数</div><div class="v">${s.totalCourseCount}</div></div>
+      <div class="stat"><div class="k">已出分门数</div><div class="v">${s.gradedCourseCount}</div></div>
+      <div class="stat"><div class="k">已及格门数</div><div class="v">${s.passedCourseCount}</div></div>
+      <div class="stat"><div class="k">累计学分</div><div class="v">${s.totalCreditsEarned}</div></div>
+      <div class="stat"><div class="k">平均分</div><div class="v">${show(s.averageScore)}</div></div>`;
+  } catch (e) { toast('学业汇总加载失败：' + e.message); }
+}
+
+// ============ 班级列表 ============
+function classQuery() {
+  const p = new URLSearchParams();
+  p.set('page', state.classes.page);
+  p.set('size', state.classes.size);
+  ['keyword', 'major', 'grade'].forEach(k => {
+    const id = { keyword: 'cl-keyword', major: 'cl-major', grade: 'cl-grade' }[k];
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  });
+  return p.toString();
+}
+
+async function loadClasses() {
+  try {
+    const data = await api('/api/classes?' + classQuery());
+    document.getElementById('cl-body').innerHTML = data.content.map(c => `
+      <tr>
+        <td>${show(c.id)}</td><td>${show(c.className)}</td><td>${show(c.major)}</td>
+        <td>${show(c.grade)}</td><td>${show(c.advisorName)}</td><td>${show(c.description)}</td>
+      </tr>`).join('');
+    document.getElementById('cl-empty').style.display = data.content.length ? 'none' : 'block';
+    pagerRender('classes', 'cl', data);
+  } catch (e) { toast('班级列表加载失败：' + e.message); }
+}
+
+// ============ 课程列表 ============
+function courseQuery() {
+  const p = new URLSearchParams();
+  p.set('page', state.courses.page);
+  p.set('size', state.courses.size);
+  ['keyword', 'type', 'semester'].forEach(k => {
+    const id = { keyword: 'co-keyword', type: 'co-type', semester: 'co-semester' }[k];
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  });
+  return p.toString();
+}
+
+async function loadCourses() {
+  try {
+    const data = await api('/api/courses?' + courseQuery());
+    const body = document.getElementById('co-body');
+    body.innerHTML = data.content.map(c => `
+      <tr>
+        <td>${show(c.courseNo)}</td><td>${show(c.name)}</td><td>${show(c.credit)}</td>
+        <td>${show(c.hours)}</td><td>${show(c.type)}</td><td>${show(c.semester)}</td>
+        <td>${show(c.teacherName)}</td>
+        <td><button class="btn" data-stats="${c.id}" data-name="${show(c.courseNo)} ${show(c.name)}">成绩统计</button></td>
+      </tr>`).join('');
+    body.querySelectorAll('button[data-stats]').forEach(b => b.onclick = () => showCourseStats(b.dataset.stats, b.dataset.name));
+    document.getElementById('co-empty').style.display = data.content.length ? 'none' : 'block';
+    pagerRender('courses', 'co', data);
+  } catch (e) { toast('课程列表加载失败：' + e.message); }
+}
+
+async function showCourseStats(courseId, name) {
+  try {
+    const s = await api('/api/courses/' + courseId + '/stats');
+    document.getElementById('co-stats-card').style.display = 'block';
+    document.getElementById('co-stats-name').textContent = name;
+    document.getElementById('co-stats').innerHTML = `
+      <div class="stat"><div class="k">选课人次</div><div class="v">${s.totalCount}</div></div>
+      <div class="stat"><div class="k">已出分人数</div><div class="v">${s.gradedCount}</div></div>
+      <div class="stat"><div class="k">及格率</div><div class="v">${(s.passRate * 100).toFixed(1)}%</div></div>
+      <div class="stat"><div class="k">平均分</div><div class="v">${show(s.averageScore)}</div></div>
+      <div class="stat"><div class="k">最高分</div><div class="v">${show(s.maxScore)}</div></div>
+      <div class="stat"><div class="k">最低分</div><div class="v">${show(s.minScore)}</div></div>`;
+  } catch (e) { toast('成绩统计加载失败：' + e.message); }
+}
+
+// ============ 教师列表 ============
+function teacherQuery() {
+  const p = new URLSearchParams();
+  p.set('page', state.teachers.page);
+  p.set('size', state.teachers.size);
+  ['keyword', 'title', 'college'].forEach(k => {
+    const id = { keyword: 'te-keyword', title: 'te-title', college: 'te-college' }[k];
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  });
+  return p.toString();
+}
+
+async function loadTeachers() {
+  try {
+    const data = await api('/api/teachers?' + teacherQuery());
+    document.getElementById('te-body').innerHTML = data.content.map(t => `
+      <tr>
+        <td>${show(t.teacherNo)}</td><td>${show(t.name)}</td><td>${show(t.title)}</td>
+        <td>${show(t.college)}</td><td>${show(t.phone)}</td><td>${show(t.email)}</td>
+      </tr>`).join('');
+    document.getElementById('te-empty').style.display = data.content.length ? 'none' : 'block';
+    pagerRender('teachers', 'te', data);
+  } catch (e) { toast('教师列表加载失败：' + e.message); }
+}
+
+// ============ 选课与成绩 ============
+async function loadScores() {
+  const p = new URLSearchParams();
+  ['studentKeyword', 'courseKeyword', 'semester'].forEach(k => {
+    const id = { studentKeyword: 'sc-student', courseKeyword: 'sc-course', semester: 'sc-semester' }[k];
+    const v = document.getElementById(id).value.trim();
+    if (v) p.set(k, v);
+  });
+  try {
+    const list = await api('/api/student-courses/details?' + p.toString());
+    document.getElementById('sc-body').innerHTML = list.map(r => `
+      <tr>
+        <td>${show(r.studentNo)}</td><td>${show(r.studentName)}</td>
+        <td>${show(r.courseNo)}</td><td>${show(r.courseName)}</td>
+        <td>${show(r.teacherName)}</td><td>${show(r.semester)}</td>
+        <td>${scoreTag(r.score, r.status)}</td><td>${show(r.status)}</td>
+      </tr>`).join('');
+    document.getElementById('sc-empty').style.display = list.length ? 'none' : 'block';
+  } catch (e) { toast('选课明细加载失败：' + e.message); }
+}
+
+// ============ 事件绑定 ============
+const loaders = {
+  students: loadStudents,
+  classes: loadClasses,
+  courses: loadCourses,
+  teachers: loadTeachers,
+  scores: loadScores
+};
+
+function searchOn(key, prefix) { return () => { state[key].page = 0; loaders[key](); }; }
+
+// 学生
+document.getElementById('st-search').onclick = searchOn('students', 'st');
+document.getElementById('st-reset').onclick = () => {
+  ['st-keyword', 'st-gender', 'st-major', 'st-grade', 'st-class', 'st-status'].forEach(id => document.getElementById(id).value = '');
+  state.students.page = 0; loadStudents();
+};
+document.getElementById('st-prev').onclick = () => { state.students.page--; loadStudents(); };
+document.getElementById('st-next').onclick = () => { state.students.page++; loadStudents(); };
+document.getElementById('st-keyword').onkeydown = e => { if (e.key === 'Enter') searchOn('students')(); };
+
+// 班级
+document.getElementById('cl-search').onclick = searchOn('classes', 'cl');
+document.getElementById('cl-reset').onclick = () => {
+  ['cl-keyword', 'cl-major', 'cl-grade'].forEach(id => document.getElementById(id).value = '');
+  state.classes.page = 0; loadClasses();
+};
+document.getElementById('cl-prev').onclick = () => { state.classes.page--; loadClasses(); };
+document.getElementById('cl-next').onclick = () => { state.classes.page++; loadClasses(); };
+
+// 课程
+document.getElementById('co-search').onclick = searchOn('courses', 'co');
+document.getElementById('co-reset').onclick = () => {
+  ['co-keyword', 'co-type', 'co-semester'].forEach(id => document.getElementById(id).value = '');
+  state.courses.page = 0; loadCourses();
+};
+document.getElementById('co-prev').onclick = () => { state.courses.page--; loadCourses(); };
+document.getElementById('co-next').onclick = () => { state.courses.page++; loadCourses(); };
+
+// 教师
+document.getElementById('te-search').onclick = searchOn('teachers', 'te');
+document.getElementById('te-reset').onclick = () => {
+  ['te-keyword', 'te-title', 'te-college'].forEach(id => document.getElementById(id).value = '');
+  state.teachers.page = 0; loadTeachers();
+};
+document.getElementById('te-prev').onclick = () => { state.teachers.page--; loadTeachers(); };
+document.getElementById('te-next').onclick = () => { state.teachers.page++; loadTeachers(); };
+
+// 选课与成绩
+document.getElementById('sc-search').onclick = loadScores;
+document.getElementById('sc-reset').onclick = () => {
+  ['sc-student', 'sc-course', 'sc-semester'].forEach(id => document.getElementById(id).value = '');
+  loadScores();
+};
+document.getElementById('stat-course-btn').onclick = () => {
+  const id = document.getElementById('stat-course').value.trim();
+  if (!id) { toast('请先填写课程 ID'); return; }
+  const semester = document.getElementById('stat-semester').value.trim();
+  showStatCards('课程成绩统计', '/api/student-courses/course-stats/' + id + (semester ? '?semester=' + encodeURIComponent(semester) : ''));
+};
+document.getElementById('stat-student-btn').onclick = () => {
+  const id = document.getElementById('stat-student').value.trim();
+  if (!id) { toast('请先填写学生 ID'); return; }
+  showStatCards('学生学业汇总', '/api/student-courses/student-summary/' + id);
+};
+
+async function showStatCards(title, path) {
+  try {
+    const s = await api(path);
+    const box = document.getElementById('stat-result');
+    if (title === '课程成绩统计') {
+      box.innerHTML = `
+        <div class="stat"><div class="k">课程</div><div class="v" style="font-size:15px">${show(s.courseNo)} ${show(s.courseName)}</div></div>
+        <div class="stat"><div class="k">选课人次</div><div class="v">${s.totalCount}</div></div>
+        <div class="stat"><div class="k">已出分</div><div class="v">${s.gradedCount}</div></div>
+        <div class="stat"><div class="k">及格率</div><div class="v">${(s.passRate * 100).toFixed(1)}%</div></div>
+        <div class="stat"><div class="k">平均分</div><div class="v">${show(s.averageScore)}</div></div>
+        <div class="stat"><div class="k">最高 / 最低</div><div class="v" style="font-size:15px">${show(s.maxScore)} / ${show(s.minScore)}</div></div>`;
+    } else {
+      box.innerHTML = `
+        <div class="stat"><div class="k">学生</div><div class="v" style="font-size:15px">${show(s.studentNo)} ${show(s.studentName)}</div></div>
+        <div class="stat"><div class="k">选课门数</div><div class="v">${s.totalCourseCount}</div></div>
+        <div class="stat"><div class="k">已及格门数</div><div class="v">${s.passedCourseCount}</div></div>
+        <div class="stat"><div class="k">累计学分</div><div class="v">${s.totalCreditsEarned}</div></div>
+        <div class="stat"><div class="k">平均分</div><div class="v">${show(s.averageScore)}</div></div>`;
+    }
+  } catch (e) { toast(title + '加载失败：' + e.message); }
+}
+
+// 首屏加载学生列表
+loaded.students = true;
+loadStudents();
+</script>
+</body>
+</html>
